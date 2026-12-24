@@ -1,159 +1,39 @@
-# Fast Fourier Transform using MDF (Multi-path Delay Feedback)
+# Four-lane MDF FFT in Verilog
 
-A hardware implementation of a **1024-point Fast Fourier Transform (FFT)** in Verilog, built on a **Multi-path Delay Feedback (MDF)** architecture. Four samples are ingested per clock cycle and pushed through four parallel **Single-path Delay Feedback (SDF)** FFT pipelines before being recombined through twiddle multiplication and two final radix stages. Arithmetic throughout the datapath uses the **Posit** number format instead of standard IEEE-754 floating point.
+Both designs compute an unnormalized forward FFT with four complex samples per input beat. Each 32-bit word contains two posit(16, es=1) values. Bits 31 through 16 hold the real component and bits 15 through 0 hold the imaginary component.
 
-> This README was generated from the repository's file structure and source code, since no description was provided in the original repo. Feel free to edit it to better reflect the project's intent.
+| Design | Top | When to use it |
+| --- | --- | --- |
+| [Framed](MDF_top.v) | MDF_top | One 1024-sample frame at a time, with input pauses and no reset between frames |
+| [Streaming](streaming/README.md) | paper_fft_top | Bursts of consecutive frames with overlapping input and output, configurable length and optional windowing |
 
-## Overview
+Compile one source set at a time. The streaming directory contains its own arithmetic modules with names also used by the framed core.
 
-- **Transform size:** 1024 points
-- **Architecture:** Multi-path Delay Feedback (MDF) — 4 parallel SDF lanes feeding a shared back-end
-- **Throughput:** 4 input samples per clock cycle
-- **Number format:** 32-bit Posit (custom encoder/decoder + arithmetic units), used instead of IEEE-754 floats
-- **Control:** FSM-based sequencing (`FSM_controller.v`)
-- **Verification:** Self-contained testbench (`MDF_tb.v`) driven by `.mem` input files, with output captured in `mdf_output.txt`
+## Run the tests
 
-## Architecture
+Install Python 3 and Icarus Verilog with iverilog and vvp on PATH. The Python scripts use the standard library. From the repository root in VS Code or a terminal, run each command separately.
 
-```
-din0..din3 (32-bit Posit, 4 samples/cycle)
-        │
-        ▼
- ┌───────────────┐
- │  4× SDF FFT    │   fft0..fft3  (Single-path Delay Feedback lanes)
- │  (sdf.v)       │
- └───────────────┘
-        │
-        ▼
- ┌───────────────────────┐
- │  4× SDF_reorder_256    │   per-lane bit/data reordering
- │  (reorder_buff.v)      │
- └───────────────────────┘
-        │
-        ▼
- ┌───────────────────────┐
- │  MDF_twiddle_stage     │   cross-lane twiddle-factor multiplication
- │  (MDF_twiddle_stage.v, │
- │   twiddle_rom.v)       │
- └───────────────────────┘
-        │
-        ▼
- ┌───────────────────────┐
- │  MDF_stage8            │   penultimate radix stage
- │  (stage8.v)            │
- └───────────────────────┘
-        │
-        ▼
- ┌───────────────────────┐
- │  MDF_stage9            │   final radix stage
- │  (MDF_stage9.v)        │
- └───────────────────────┘
-        │
-        ▼
- ┌───────────────────────┐
- │  MDF_Output_Transpose  │   output reordering / transpose
- └───────────────────────┘
-        │
-        ▼
-dout1..dout4 (32-bit Posit, 4 outputs/cycle)
+```powershell
+python tests/run.py
+python streaming/tests/control.py
+python streaming/tests/run.py --n 1024 --window rect
 ```
 
-The top-level module `MDF_top.v` instantiates and wires together all of the above stages, registering the four input samples and their valid flags on `valid_in`, and producing a `valid_out` strobe alongside the four output words once a result is ready.
+The numerical tests compare every output bin with a reference FFT of the quantized inputs. Each test repeats four frames with pauses and requires bit-for-bit agreement with the uninterrupted run. The normalized RMS error threshold is 1%. See [verification results](VERIFICATION.md).
 
-### Top-level ports (`MDF_top`)
+The framed test writes input and output words to .build/inputs.mem and .build/actual.hex. The streaming test prints the path to a decimal CSV under streaming/.build/. Simulation products are excluded from version control.
 
-| Port | Direction | Width | Description |
-|---|---|---|---|
-| `clk` | input | 1 | System clock |
-| `rst_n` | input | 1 | Active-low asynchronous reset |
-| `din0_in` – `din3_in` | input | 32 | Four parallel Posit-encoded input samples |
-| `valid_in` | input | 1 | Input sample valid strobe |
-| `dout1` – `dout4` | output | 32 | Four parallel Posit-encoded output samples |
-| `valid_out` | output | 1 | Output sample valid strobe |
+## Framed interface
 
-## Repository structure
+1. Assert active-low reset, then release it before driving data.
+2. On each rising edge with both valid_in and ready_in high, din0_in through din3_in transfer four consecutive samples. A frame requires 256 accepted beats. Hold pending data stable while ready_in is low.
+3. After the final input beat, ready_in stays low while the transform drains. Sample dout1 through dout4 on each rising edge with valid_out high. These are four consecutive bins in natural order. The receiver must accept all 256 output beats.
+4. Start the next frame when ready_in returns high. No additional reset is required.
 
-### Datapath / FFT core
+**Integration change** — ready_in is a new output. Use named port connections and observe ready_in before advancing the input stream. The original MDF_tb.v remains a single-frame sine demonstration. Use tests/frame_tb.v with tests/run.py for numerical checks.
 
-| File | Description |
-|---|---|
-| `MDF_top.v` | Top-level module wiring the full MDF pipeline together |
-| `sdf.v` | Single-path Delay Feedback FFT lane |
-| `sdf_stage.v` | One radix stage within an SDF lane |
-| `butterfly.v` | Radix butterfly (add/subtract) computation unit |
-| `reorder_buff.v` | Data reordering / bit-reversal buffer between SDF stages |
-| `MDF_twiddle_stage.v` | Applies twiddle-factor rotation across the four SDF lanes |
-| `twiddle_rom.v`, `twiddle32.v` | Twiddle-factor ROM(s) supplying rotation coefficients |
-| `stage8.v` | Radix stage 8 of the combined MDF pipeline |
-| `MDF_stage9.v` | Final radix stage of the pipeline |
-| `Delay_Buffer.v`, `buffer.v`, `SHIFT.v` | Pipeline delay/shift-register elements used for data alignment |
-| `FSM_controller.v` | Finite state machine controlling stage sequencing and timing |
+## Data path
 
-### Posit arithmetic
+Four 256-point SDF lanes feed per-lane reorder buffers, cross-lane twiddle multiplication, two butterfly stages and a final transpose buffer. The framed design uses twiddles.mem in the simulation working directory. The streaming version has a separate burst controller, delay banks, coefficient files and two output banks. See its [interface guide](streaming/README.md) before switching designs.
 
-| File | Description |
-|---|---|
-| `posit_encoder.v` | Encodes a value into the 32-bit Posit format |
-| `posit_decoder.v` | Decodes a 32-bit Posit value back to its numeric fields |
-| `posit_adder.v` | Posit addition unit |
-| `posit_subtractor.v` | Posit subtraction unit |
-| `posit_multiplier.v` | Posit multiplication unit |
-| `posit_complex.v` | Complex (real + imaginary) arithmetic built on the Posit primitives above |
-
-### Verification & data
-
-| File | Description |
-|---|---|
-| `MDF_tb.v` | Testbench that drives `MDF_top` with input vectors and checks/logs output |
-| `input_1_to_1024.mem` | Sample input stimulus (sequential values 1–1024) |
-| `sine.mem` | Sine-wave input stimulus, useful for validating frequency-domain output |
-| `random_posit.mem` | Randomized Posit-encoded input stimulus |
-| `twiddles.mem` | Precomputed twiddle-factor table loaded into the twiddle ROM |
-| `mdf_output.txt` | Captured simulation output from the MDF pipeline |
-| `sdf_stage_log.txt` | Captured simulation log from an individual SDF stage |
-| `MDF` | Compiled simulation binary (e.g. Icarus Verilog output) — regenerate locally rather than relying on this artifact |
-
-## Getting started
-
-### Prerequisites
-
-- [Icarus Verilog](http://iverilog.icarus.com/) (`iverilog` / `vvp`) or another Verilog-2001 compatible simulator
-- (Optional) A waveform viewer such as [GTKWave](http://gtkwave.sourceforge.net/) if you add `$dumpfile`/`$dumpvars` to the testbench
-
-### Cloning
-
-```bash
-git clone https://github.com/shashirajyrao/Fast_Fourier_Transform-using-MDF.git
-cd Fast_Fourier_Transform-using-MDF
-```
-
-### Running the simulation
-
-Compile all sources with the testbench as the top module and run it with `vvp`:
-
-```bash
-iverilog -o mdf_sim MDF_tb.v MDF_top.v MDF_stage9.v MDF_twiddle_stage.v \
-  FSM_controller.v Delay_Buffer.v buffer.v SHIFT.v sdf.v sdf_stage.v \
-  butterfly.v reorder_buff.v stage8.v twiddle_rom.v twiddle32.v \
-  posit_encoder.v posit_decoder.v posit_adder.v posit_subtractor.v \
-  posit_multiplier.v posit_complex.v
-
-vvp mdf_sim
-```
-
-Make sure `input_1_to_1024.mem`, `sine.mem`, `random_posit.mem`, and `twiddles.mem` remain in the working directory, since the testbench loads them via `$readmemh`/`$readmemb`. Simulation output is written to the console and/or `mdf_output.txt`, matching the format already present in the repo.
-
-> Adjust the file list above if `MDF_tb.v` references additional or differently named modules — check the `` `include `` directives or module instantiations inside the testbench for the exact set.
-
-## Design notes
-
-- **Why MDF over a plain SDF/SDC pipeline?** Multi-path Delay Feedback processes multiple samples per cycle by running several delay-feedback pipelines in parallel and merging them, trading extra hardware (four SDF lanes plus a twiddle/merge stage) for significantly higher throughput than a single-path design.
-- **Why Posit arithmetic?** Posits aim to offer better dynamic range and precision per bit than IEEE-754 floats at the same bit width, which is attractive for area/power-constrained FFT hardware. All datapath values (twiddle factors, samples, and intermediate butterfly results) are represented as 32-bit Posits and manipulated using the custom `posit_*` units rather than a standard floating-point library.
-
-## Contributing
-
-Issues and pull requests are welcome — in particular, documentation of the exact stage-by-stage data flow, timing diagrams, and resource-utilization figures would be valuable additions.
-
-## License
-
-No license file is currently included in this repository. Add a `LICENSE` file to clarify how others may use, modify, or distribute this code.
+The tests cover RTL simulation. FPGA resource use, timing closure, and exhaustive posit rounding remain unverified.

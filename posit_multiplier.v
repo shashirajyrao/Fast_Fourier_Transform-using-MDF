@@ -13,11 +13,11 @@ reg sign_res;
 reg signed [6:0] scale_a, scale_b, scale_res;
 reg signed [5:0] k_res;
 reg exp_res;
-reg [N+1:0] frac_res;       
+reg [N+1:0] frac_res;
 reg nar, zero;
 
-reg [N-3:0] mant_a, mant_b;            
-reg [(2*N)-5:0] mant_prod;            
+reg [N-3:0] mant_a, mant_b;
+reg [(2*N)-5:0] mant_prod;
 wire [2*N+11:0] mant_prod_padded;
 
 posit_decode #(.N(N)) dec_a(
@@ -57,7 +57,7 @@ always @(*) begin
     nar       = 0;
     zero      = 0;
 
- 
+
     if (a == (1 << (N-1)) || b == (1 << (N-1))) begin
         nar = 1'b1;
     end
@@ -72,7 +72,7 @@ always @(*) begin
         scale_b = ($signed(k_b) * 2) + $signed({1'b0, exp_b});
         scale_res = scale_a + scale_b;
 
-   
+
         mant_a = {1'b1, frac_a};
         mant_b = {1'b1, frac_b};
 
@@ -101,9 +101,9 @@ reg signed [5:0] enc_k;
 always @(*) begin
 
     if (k_res >= (N-2))
-        enc_k = N-2; 
+        enc_k = N-2;
     else if (k_res <= -(N-2))
-        enc_k = -(N-2); 
+        enc_k = -(N-2);
     else
         enc_k = k_res;
 end

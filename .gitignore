@@ -1,0 +1,11 @@
+.build/
+__pycache__/
+*.pyc
+*.vvp
+*.vcd
+*.fst
+/MDF
+/mdf_sim
+/mdf_output.txt
+/sdf_stage_log.txt
+/streaming/reports/

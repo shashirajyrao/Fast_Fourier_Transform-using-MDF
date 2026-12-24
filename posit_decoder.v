@@ -1,9 +1,9 @@
 module posit_decode #(parameter N = 16)(
     input  [N-1:0] p,
     output reg sign,
-    output reg signed [5:0] k,    
+    output reg signed [5:0] k,
     output reg exp,
-    output reg [N-4:0] frac        
+    output reg [N-4:0] frac
 );
 
 reg [N-1:0] p_abs;
@@ -23,7 +23,7 @@ always @(*) begin
     if (p == 0) begin
         sign = 0;
     end
-    else if (p == (1 << (N-1))) begin 
+    else if (p == (1 << (N-1))) begin
         sign = 1;
         k    = 0;
         exp  = 0;
@@ -60,8 +60,8 @@ always @(*) begin
             frac = 0;
         end
         else begin
-            idx = n_minus_2 - run;   
-            idx = idx - 1;          
+            idx = n_minus_2 - run;
+            idx = idx - 1;
             if (idx >= 0) begin
                 exp = mag[idx];
                 idx = idx - 1;

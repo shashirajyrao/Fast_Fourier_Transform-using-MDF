@@ -31,14 +31,14 @@ always @(*) begin
     else if (nar)
         p = (1 << (N-1));
     else if (k >= (N-2)) begin
-        p = sign ? ((1 << (N-1)) | 1) : ((1 << (N-1)) - 1); 
+        p = sign ? ((1 << (N-1)) | 1) : ((1 << (N-1)) - 1);
     end
     else if (k <= -(N-2)) begin
-        p = sign ? ((1 << N) - 1) : 1; 
+        p = sign ? ((1 << N) - 1) : 1;
     end
     else begin
 
-    
+
         idx = (N - 2) + 4;
 
 

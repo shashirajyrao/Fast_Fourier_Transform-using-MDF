@@ -55,7 +55,7 @@ sdf_controller #(
 );
 wire buffer_en;
 
-assign buffer_en = valid_in | drain_phase;
+assign buffer_en = fill_phase | compute_phase | drain_phase;
 
 wire write_en;
 wire read_en;
@@ -107,7 +107,7 @@ else begin : GEN_BUFFER
     );
 
 end
-endgenerate  
+endgenerate
 wire [15:0] a_real = delayed_sample[31:16];
 wire [15:0] a_imag = delayed_sample[15:0];
 
@@ -145,7 +145,8 @@ assign dout =
         drain_phase  ? delayed_sample :
         compute_phase ? upper_out :
                         32'd0;
-reg [$clog2(DELAY)-1:0] bf_count;
+localparam BF_COUNT_W = (DELAY > 1) ? $clog2(DELAY) : 1;
+reg [BF_COUNT_W-1:0] bf_count;
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n)
@@ -156,8 +157,8 @@ always @(posedge clk or negedge rst_n) begin
         else
             bf_count <= bf_count + 1;
     end
-    else
-        bf_count <= 0;
+    else if (fill_phase || drain_phase)
+        bf_count <= 0; // Hold the twiddle index across input gaps.
 end
 
 assign tw_addr = bf_count << STAGE;

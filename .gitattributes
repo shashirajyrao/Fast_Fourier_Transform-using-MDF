@@ -1,0 +1,4 @@
+*.v text eol=lf
+*.py text eol=lf
+*.mem text eol=lf
+*.md text eol=lf

@@ -15,9 +15,34 @@ input valid_in,
     output [31:0] dout2,
     output [31:0] dout3,
     output [31:0] dout4,
+    output ready_in,
     output valid_out
 );
 
+
+// Framed interface: accept only on valid_in && ready_in.
+// Wait for all 256 output beats before accepting the next frame.
+reg [7:0] input_count, output_count;
+reg frame_busy;
+wire accept_in = valid_in && ready_in;
+assign ready_in = rst_n && !frame_busy;
+wire tw_valid, stage8_valid;
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        input_count <= 0;
+        output_count <= 0;
+        frame_busy <= 0;
+    end else begin
+        if (accept_in) begin
+            input_count <= input_count + 1'b1;
+            if (input_count == 255) frame_busy <= 1;
+        end
+        if (valid_out) begin
+            output_count <= output_count + 1'b1;
+            if (output_count == 255) frame_busy <= 0;
+        end
+    end
+end
 
 reg        v0;
 reg        v1;
@@ -48,7 +73,7 @@ begin
     end
     else
     begin
-        if(valid_in)
+        if(accept_in)
         begin
             din0 <= din0_in;
             din1 <= din1_in;
@@ -243,7 +268,7 @@ MDF_stage8 final_fft
     .in1(tw_sdf1),
     .in2(tw_sdf2),
     .in3(tw_sdf3),
-    
+
     .valid0(tw_valid),
     .valid1(tw_valid),
     .valid2(tw_valid),

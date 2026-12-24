@@ -44,6 +44,7 @@ begin : SDF_STAGE_GEN
         .DELAY(DELAY),
         .STRIDE(STRIDE),
         .STAGE(i),
+        .FFT_N(FFT_N),
         .USESHIFT((DELAY <= 8) ? 1 : 0)
     )
     stage_inst

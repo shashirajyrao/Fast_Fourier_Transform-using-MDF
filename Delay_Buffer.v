@@ -41,8 +41,8 @@ begin
     begin
 
         if(write_en)
-            mem[ptr] <= din;         
-        
+            mem[ptr] <= din;
+
         if(ptr == DEPTH-1)
             ptr <= 0;
         else

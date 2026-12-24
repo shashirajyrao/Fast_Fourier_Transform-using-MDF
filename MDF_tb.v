@@ -22,7 +22,7 @@ MDF_top DUT
     .din0_in(din0_in),
     .din1_in(din1_in),
     .din2_in(din2_in),
-    .din3_in(din3_in), 
+    .din3_in(din3_in),
 
     .dout1(dout1),
     .dout2(dout2),
@@ -66,12 +66,12 @@ valid_in = 1;
 for(i=0;i<1024;i=i+4)
 begin
 
-  
+
         din0_in = {posit_mem[i],16'h0000};
         din1_in = {posit_mem[i+1],16'h0000};
         din2_in = {posit_mem[i+2],16'h0000};
         din3_in = {posit_mem[i+3],16'h0000};
-     
+
 
     @(posedge clk);
     @(negedge clk);
@@ -108,7 +108,7 @@ initial begin
 
         if(valid_out)
         begin
-      
+
 
             $fdisplay(fp,
             "TIME=%0t OUT1=%h",

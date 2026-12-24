@@ -46,11 +46,11 @@ Butterfly bf0
 .twiddle_real(tw_real),
 .twiddle_imag(tw_imag),
 
-.out0_real(o0r), 
+.out0_real(o0r),
 .out0_imag(o0i),
 
 .out1_real(o1r),
-.out1_imag(o1i)  
+.out1_imag(o1i)
 );
 
 
@@ -65,19 +65,19 @@ Butterfly bf1
 .twiddle_real(16'h4000),
 .twiddle_imag(16'h0000),
 
-.out0_real(o2r),  
+.out0_real(o2r),
 .out0_imag(o2i),
 
-.out1_real(o3r),   
+.out1_real(o3r),
 .out1_imag(o3i)
 );
 
 
 assign out0 = {o0r,o0i};
-assign out1 = {o1r,o1i}; 
+assign out1 = {o1r,o1i};
 
 assign out2 = {o2r,o2i};
-assign out3 = {o3r,o3i}; 
+assign out3 = {o3r,o3i};
 
 
 assign valid_out =

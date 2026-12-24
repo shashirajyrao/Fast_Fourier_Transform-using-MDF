@@ -11,13 +11,13 @@ wire [N-4:0] frac_a, frac_b;
 
 reg sign_res;
 reg signed [6:0] scale_a, scale_b, scale_res;
-reg [N+2:0] mant_a, mant_b; 
-reg [N+3:0] mant_sum;      
-reg [N+2:0] mant_norm;      
+reg [N+2:0] mant_a, mant_b;
+reg [N+3:0] mant_sum;
+reg [N+2:0] mant_norm;
 
 reg signed [5:0] k_res;
 reg exp_res;
-reg [N+1:0] frac_res;       
+reg [N+1:0] frac_res;
 
 reg nar, zero;
 
@@ -69,21 +69,21 @@ always @(*) begin
             sign_res = sign_b;
             k_res    = k_b;
             exp_res  = exp_b;
-            frac_res = {frac_b, 5'b0}; 
+            frac_res = {frac_b, 5'b0};
         end
     end
     else if (b == 0) begin
         sign_res = sign_a;
         k_res    = k_a;
         exp_res  = exp_a;
-        frac_res = {frac_a, 5'b0};    
+        frac_res = {frac_a, 5'b0};
     end
     else begin
 
         scale_a = (k_a <<< 1) + exp_a;
         scale_b = (k_b <<< 1) + exp_b;
 
-        mant_a = {1'b1, frac_a, 5'b0};   
+        mant_a = {1'b1, frac_a, 5'b0};
         mant_b = {1'b1, frac_b, 5'b0};
 
 
@@ -151,7 +151,7 @@ always @(*) begin
             k_res   = scale_res >>> 1;
             exp_res = scale_res[0];
 
-            frac_res = mant_norm[N+1:0]; 
+            frac_res = mant_norm[N+1:0];
         end
     end
 end
